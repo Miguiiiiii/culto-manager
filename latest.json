@@ -1,5 +1,5 @@
 {
-  "version": "2.4.0",
-  "file": "Culto-Manager-mise-a-jour-2.4.0.zip",
-  "notes": "Extraits YouTube : lien + debut + fin, telecharges sans pub."
+  "version": "2.4.1",
+  "file": "Culto-Manager-mise-a-jour-2.4.1.zip",
+  "notes": "Extraits YouTube : moteur Deno, vraie progression, coupe rapide, annulation corrigee."
 }
