@@ -1,5 +1,5 @@
 {
-  "version": "2.4.5",
-  "file": "Culto-Manager-mise-a-jour-2.4.5.zip",
-  "notes": "Extraits YouTube : progression en Mo, plus de coupure trop tot."
+  "version": "2.5.0",
+  "file": "Culto-Manager-mise-a-jour-2.5.0.zip",
+  "notes": "Exporter / importer un culte complet (.culto)."
 }
