@@ -1,5 +1,5 @@
 {
-  "version": "2.4.1",
-  "file": "Culto-Manager-mise-a-jour-2.4.1.zip",
-  "notes": "Extraits YouTube : moteur Deno, vraie progression, coupe rapide, annulation corrigee."
+  "version": "2.4.2",
+  "file": "Culto-Manager-mise-a-jour-2.4.2.zip",
+  "notes": "Extraits YouTube : correction de l erreur echec, journal de diagnostic."
 }
