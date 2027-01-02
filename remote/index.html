@@ -79,8 +79,13 @@
   async function cmd(c, extra) {
     if (!ID) return;
     if (navigator.vibrate) navigator.vibrate(15);
-    try { await fetch(RELAY + '/cm-' + ID + '-c', { method: 'POST', body: JSON.stringify(Object.assign({ cmd: c }, extra || {})) }); }
-    catch (e) { msg('Sem internet no celular…'); }
+    const body = JSON.stringify(Object.assign({ cmd: c }, extra || {}));
+    // « no-cors » : la commande part même si le relais ne renvoie pas les autorisations du navigateur
+    try { await fetch(RELAY + '/cm-' + ID + '-c', { method: 'POST', mode: 'no-cors', body }); if (c !== 'refresh') msg(''); }
+    catch (e) {
+      try { await fetch(RELAY + '/cm-' + ID + '-c/publish?message=' + encodeURIComponent(body), { mode: 'no-cors' }); }
+      catch (e2) { if (c !== 'refresh') msg('Sem internet no celular…'); }
+    }
   }
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-cmd]'); if (b) cmd(b.dataset.cmd); });
   let volT = null;
