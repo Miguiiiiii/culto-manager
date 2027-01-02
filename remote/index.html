@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d2433">
+<meta name="robots" content="noindex">
+<title>Culto Manager</title>
+<style>
+  :root { --bg: #f4f3ef; --card: #fff; --fg: #1d2433; --muted: #6b7280; --accent: #2f5b8c; --live: #d33a3a; --line: #e3e1da; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--fg); font: 16px/1.35 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  header b { flex: 1; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #bbb; flex: none; }
+  .dot.ok { background: #2e9d5b; }
+  .tabs { display: flex; background: #eceae3; border-radius: 10px; padding: 3px; }
+  .tabs button { border: 0; background: transparent; padding: 6px 10px; border-radius: 8px; font: inherit; font-size: 14px; color: var(--muted); }
+  .tabs button.on { background: var(--card); color: var(--fg); font-weight: 600; }
+  main { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+  .label { font-size: 13px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  .onair { background: var(--live); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
+  .shot { width: 100%; aspect-ratio: 16/9; background: #111 center/cover no-repeat; border-radius: 4px; }
+  .shot.now { outline: 3px solid var(--live); outline-offset: 2px; }
+  .row { display: flex; gap: 10px; }
+  .btn { flex: 1; border: 1px solid var(--line); background: var(--card); color: var(--fg); border-radius: 12px; padding: 14px 8px; font: inherit; font-weight: 600; }
+  .btn:active { transform: scale(.97); }
+  .btn.big { background: var(--accent); color: #fff; border-color: var(--accent); font-size: 20px; padding: 22px 8px; }
+  .btn.prev { flex: 0 0 30%; font-size: 20px; }
+  ol { list-style: none; margin: 0; padding: 0; background: var(--card); border-radius: 12px; border: 1px solid var(--line); overflow: hidden; }
+  li { padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; }
+  li:last-child { border-bottom: 0; }
+  li .n { color: var(--muted); width: 22px; }
+  li.live { background: #fbeaea; font-weight: 700; }
+  .music { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .music .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  input[type=range] { width: 100%; }
+  .hidden { display: none !important; }
+  .msg { padding: 24px 16px; text-align: center; color: var(--muted); }
+</style>
+</head>
+<body>
+<header><span class="dot" id="dot"></span><b id="title">Culto Manager</b>
+  <div class="tabs"><button data-tab="remote" class="on">Controle</button><button data-tab="speaker">Orador</button></div></header>
+<div id="msg" class="msg hidden"></div>
+<main id="remote">
+  <div class="label"><span class="onair">NO AR</span><span id="pos"></span></div>
+  <div class="shot now" id="nowA"></div>
+  <div class="row"><button class="btn prev" data-cmd="prev">◀</button><button class="btn big" data-cmd="next">Próximo ▶</button></div>
+  <div class="row"><button class="btn" data-cmd="black">Tela preta</button><button class="btn" data-cmd="logo">Logo</button><button class="btn" data-cmd="clear">Limpar</button></div>
+  <div class="music"><div class="label">Música</div><div class="t" id="mTitle">—</div>
+    <div class="row"><button class="btn" data-cmd="musicToggle" id="mPlay">▶ Tocar</button><button class="btn" data-cmd="musicFade">Fade</button></div>
+    <input type="range" id="mVol" min="0" max="100"></div>
+  <div class="label">Programa (toque para projetar)</div>
+  <ol id="items"></ol>
+</main>
+<main id="speaker" class="hidden">
+  <div class="label"><span class="onair">NO AR</span><span id="pos2"></span></div>
+  <div class="shot now" id="nowB"></div>
+  <div class="label">A seguir <span id="nextT"></span></div>
+  <div class="shot" id="nextB"></div>
+  <div class="row"><button class="btn prev" data-cmd="prev">◀</button><button class="btn big" data-cmd="next">Próximo ▶</button></div>
+</main>
+<script>
+  // Télécommande Culto Manager par internet : relais ntfy.sh, identifiant secret dans l'adresse (#…)
+  const ID = (location.hash || '').slice(1).replace(/[^a-f0-9]/g, '');
+  const RELAY = 'https://ntfy.sh';
+  const $ = (id) => document.getElementById(id);
+  let tab = localStorage.getItem('cm-tab') || 'remote';
+  function setTab(t) {
+    tab = t; try { localStorage.setItem('cm-tab', t); } catch (e) {}
+    document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+    $('remote').classList.toggle('hidden', t !== 'remote'); $('speaker').classList.toggle('hidden', t !== 'speaker');
+  }
+  document.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => setTab(b.dataset.tab)));
+  setTab(tab);
+  function msg(t) { $('msg').textContent = t || ''; $('msg').classList.toggle('hidden', !t); }
+  if (!ID) msg('Escaneie o QR code mostrado no Culto Manager.');
+  async function cmd(c, extra) {
+    if (!ID) return;
+    if (navigator.vibrate) navigator.vibrate(15);
+    try { await fetch(RELAY + '/cm-' + ID + '-c', { method: 'POST', body: JSON.stringify(Object.assign({ cmd: c }, extra || {})) }); }
+    catch (e) { msg('Sem internet no celular…'); }
+  }
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-cmd]'); if (b) cmd(b.dataset.cmd); });
+  let volT = null;
+  $('mVol').oninput = (e) => { clearTimeout(volT); volT = setTimeout(() => cmd('musicVol', { v: +e.target.value }), 200); };
+  function showImg(url) {
+    // une seule image : « en direct » en haut, « à suivre » en bas (640×360 + 8 + 640×360)
+    const im = new Image();
+    im.onload = () => {
+      const two = im.height > im.width * 0.8;
+      const size = two ? '100% ' + (im.height / ((im.height - 8) / 2) * 100).toFixed(2) + '%' : 'cover';
+      for (const id of ['nowA', 'nowB']) Object.assign($(id).style, { backgroundImage: 'url(' + url + ')', backgroundSize: size, backgroundPosition: '0 0' });
+      Object.assign($('nextB').style, two ? { backgroundImage: 'url(' + url + ')', backgroundSize: size, backgroundPosition: '0 100%' } : { backgroundImage: 'none' });
+    };
+    im.src = url;
+  }
+  let itemsRev = '';
+  function meta(m) {
+    $('title').textContent = m.title || 'Culto Manager';
+    $('pos').textContent = $('pos2').textContent = m.pos || '';
+    $('nextT').textContent = m.next ? '· ' + m.next : '';
+    const mu = m.music || {};
+    $('mTitle').textContent = mu.title || 'Nenhuma música';
+    $('mPlay').textContent = mu.playing ? '❚❚ Pausar' : '▶ Tocar';
+    if (document.activeElement !== $('mVol') && mu.vol != null) $('mVol').value = mu.vol;
+    const r = JSON.stringify([m.items, m.liveId]);
+    if (r !== itemsRev) {
+      itemsRev = r;
+      $('items').innerHTML = '';
+      (m.items || []).forEach((it, i) => {
+        const li = document.createElement('li');
+        li.className = it.id === m.liveId ? 'live' : '';
+        li.innerHTML = '<span class="n">' + (i + 1) + '</span><span></span>';
+        li.lastChild.textContent = it.t;
+        li.onclick = () => cmd('goto', { id: it.id });
+        $('items').appendChild(li);
+      });
+    }
+  }
+  function handle(d) {
+    if (d.event !== 'message') return;
+    if (d.attachment && d.attachment.url) return showImg(d.attachment.url);
+    try { const m = JSON.parse(d.message); if (m.t === 'meta') meta(m); } catch (e) {}
+  }
+  if (ID) {
+    // au démarrage : le dernier état connu, puis l'écoute en direct
+    fetch(RELAY + '/cm-' + ID + '-s/json?poll=1&since=30m').then((r) => r.text()).then((t) => t.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)).forEach(handle)).catch(() => {});
+    const es = new EventSource(RELAY + '/cm-' + ID + '-s/sse');
+    es.onopen = () => { $('dot').classList.add('ok'); msg(''); cmd('refresh'); };
+    es.onerror = () => { $('dot').classList.remove('ok'); };
+    es.onmessage = (e) => { try { handle(JSON.parse(e.data)); } catch (x) {} };
+  }
+</script>
+</body>
+</html>
